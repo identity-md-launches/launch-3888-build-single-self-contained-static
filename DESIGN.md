@@ -54,7 +54,7 @@ Body line height is 1.5, headings 1.1, the headline 1. Tracking is −0.03em on 
 - `.pair` (panes 2 and 3): one column, then 5:8 from 70rem.
 - `.versus` (first two verified copies): two equal columns when `.copies` is at least 35rem wide, by container query, so it holds at every desktop width. Stacked below that.
 - `.three` (pane 4): one column, then three from 56rem. `.limits`: two columns from 48rem.
-- `.hash` shows 4 groups per row, 8 from 40rem. Inside `.facts` and `.versus` it stays at 4, so the groups of two copies line up.
+- `.hash` shows 4 groups per row, 8 from 40rem. Inside `.facts` and `.versus` it stays at 4, so the groups of two copies line up. When the card's content (or `.copies`) is 17.5rem wide or narrower, every hash drops to 2 groups per row. `.card` and `.copies` are the query containers.
 - Long words, CIDs and commands wrap. Nothing is cut with an ellipsis. Checked for overflow from 320 to 1440px.
 - The tiling is a fixed `body::before` layer that ignores the pointer.
 

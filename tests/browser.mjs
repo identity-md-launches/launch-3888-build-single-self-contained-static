@@ -71,6 +71,12 @@ async function live() {
     const placed = width > 1000 ? a.y === b.y && b.x >= a.right && a.tops === b.tops : a.x === b.x && b.y >= a.bottom;
     ok(`two full hashes are ${width > 1000 ? "side by side, groups level," : "stacked"} at ${width}`, whole && placed);
   }
+  // Still at 320, with a flipped-bit row and any third gateway on screen.
+  const rows = await page.locator(".copies .hash").evaluateAll((els) => els.map((el) => {
+    const edge = el.getBoundingClientRect().right, groups = [...el.children].map((g) => g.getBoundingClientRect());
+    return { inside: groups.every((g) => g.right <= edge + 0.5), lines: new Set(groups.map((g) => Math.round(g.y))).size, chars: el.textContent.length };
+  }));
+  ok("at 320 every hash in pane 3 keeps 64 characters inside its row, two groups per line", rows.length >= 4 && rows.every((r) => r.inside && r.lines === 4 && r.chars === 64), `${rows.length} hashes`);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.click("text=Fetch again");
   ok("fetch again restarts", (await page.locator("text=Fetching…").count()) > 0);
@@ -167,7 +173,7 @@ async function receipt() {
   if (shots) await page.locator(".three article").nth(1).screenshot({ path: join(shots, "moment.png") });
   await page.click("text=See the full ladder receipt");
   await page.click("text=Copy receipt as JSON");
-  const field = page.getByLabel("Receipt as JSON", { exact: true });
+  const field = page.getByRole("textbox", { name: "Receipt as JSON", exact: true });
   await field.waitFor();
   const chosen = await field.evaluate((e) => ({ focused: document.activeElement === e, text: e.value.slice(e.selectionStart, e.selectionEnd), readOnly: e.readOnly }));
   const m = JSON.parse(chosen.text).moment;
@@ -190,6 +196,7 @@ async function widths() {
         const edge = box.getBoundingClientRect().right;
         for (const el of box.querySelectorAll("code, dd, p, button, h1, h2, h3")) if (!el.closest(".sr") && el.getBoundingClientRect().right > edge + 1) out.push(`${el.tagName}.${el.className}`);
       }
+      for (const el of document.querySelectorAll(".hash > *")) if (el.getBoundingClientRect().right > el.parentElement.getBoundingClientRect().right + 0.5) out.push(`hash group in #${el.closest("section").id}`);
       return out;
     });
     ok(`no overflow at ${width}`, bad.length === 0, [...new Set(bad)].join(", "));

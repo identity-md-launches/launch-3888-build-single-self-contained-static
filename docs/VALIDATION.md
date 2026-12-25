@@ -1,53 +1,54 @@
 # Validation
 
-## Status: `dist/` does not contain the current source
+## Status: `dist/` matches the current source, but Vite did not produce it
 
-**Incomplete.** The source has changes for seven review findings, but `dist/` is still the previous build. On 25 December 2026 the build machine could not reach the npm registry (every proxy connection was dropped), so `npm ci` failed and nothing after it could run. To finish: `npm ci && npm run build && npm test && npm run test:browser`, then replace this section with the results.
+On 25 December 2026 the build machine could not reach the npm registry or any gateway: its proxy closed every connection. `npm ci` failed, so **`npm run build` and the TypeScript check have not run on the current source**. To replace the export with a standard one, run `npm ci && npm run build && npm test && npm run test:browser`. Nothing in the source needs to change first.
 
-| Check on the changed source | Result |
-| --- | --- |
-| `npm run build`, typecheck, `npm test`, `npm run test:browser`, `taste.mjs` | **Not run** |
-| Address fragment and clock logic, run directly in Node with types stripped | Ran. `#word=ocean&section=limits` reads back as both parts, and lighthouse at 2026-12-25T00:00:00Z gives 55,502,546,625 / 524,288 arcseconds. |
-| Findings reproduced in a browser | **Not run.** Causes were confirmed by reading the source only. |
-| Layout, focus and contrast of the changed parts | **Not viewed** |
+How the committed `dist/` was made instead:
 
-Source changes, none of them seen in a browser:
+- React, react-dom, d3-geo, noble-hashes, the coastline data and `src/components/Globe.tsx` are the exact code Vite emitted in the previous committed bundle. The lockfile and `Globe.tsx` have not changed since then.
+- Every other file in `src/` was compiled from the current source with Babel and joined to that code. It is not minified, so the script is 372 KB instead of 337 KB.
+- `src/styles.css` was copied with only its font and tiling addresses rewritten. `index.html` changed only in its two asset names.
+- **Method check:** the previous source, rebuilt this way, matched the previous Vite bundle in DOM and in full-page pixels in 12 of 12 states (three words at 320, 390, 768 and 1440, all sections open, clock fixed, gateways blocked).
 
-| Finding | Where | Change |
-| --- | --- | --- |
-| Hashes were stacked | `src/components/GatewayPane.tsx`, `src/styles.css` `.versus` | First two verified copies in two columns, stacked on phones |
-| Exact angle was missing | `src/components/SpheresPane.tsx` | Exact fraction and sampled second on the page and in the receipt |
-| One-match verdict miscounted replies | `src/components/GatewayPane.tsx` | New wording |
-| Limits link dropped the word | `src/lib/fragment.ts`, `src/App.tsx` | Word and section share the fragment |
-| Retry lost focus | `src/components/ContentPane.tsx` | A status line that stays mounted takes focus |
-| Copy fallback had no text to select | `src/components/ui.tsx` `CopyButton` | Read-only field with the full receipt |
-| Coordinates were below the first phone screen | `src/components/WordPane.tsx` | Result moved above the globe |
+## Checks on this `dist/`
 
-Everything below describes the previous build, which is the one in `dist/`.
-
-Run on 25 December 2026 with Node 24.21 and Chromium 161 (headless), against the final `dist/`. These are the builder's own results, not an independent certification.
-
-## Commands and results
+Node 24.21 and headless Chromium, served at `/ipfs/demo/`. These are the builder's own results, not an independent certification.
 
 | Check | Result |
 | --- | --- |
-| `npm run build` (`tsc --noEmit`, then Vite) | Passed, no type errors |
-| `npm test` | 20 of 20 passed. Includes the published count chain, the 3210 example and all 496 width-three words. |
-| `npm run verify:cids` | 16 of 16 files matched on all four gateways, with CORS |
-| `npm run test:browser` | All 28 checks passed |
-| `taste.mjs` design probe at 320, 390 and 1440 | 15 of 16 passed. See the exception below. |
+| `npm run build`, `npm run typecheck` | **Not run.** Vite and TypeScript could not be installed. |
+| `tests/browser.mjs` with local gateway replies | 44 of 44 passed. See the note below. |
+| `tests/core.test.ts` | 24 of 24 passed in plain Node, with small stand-ins for Vitest and for noble's SHA-256. Vitest itself was not run. |
+| `taste.mjs` probe at 320, 390 and 1440 | 15 of 16 passed, with gateways unreachable. See the exception below. |
+| Live gateways, `npm run verify:cids` | **Not run on this build** |
 
-The browser check serves `dist/` under `/ipfs/demo/` with the content policy active and real gateways. It covers:
+**Local gateway replies.** The browser check ran on a copy of `dist/` whose 16 CIDs were swapped for the CIDs of local test files, and the four gateway addresses were answered from those files. This exercises fetching, hashing, comparison, layout and failure handling. It does not show that a real gateway answers today. The committed `dist/` contains only the real CIDs.
 
-- live proof from two or more gateways, and the verified image drawing
-- Enter and button submit, refusal of a phrase, focus return, examples, shared links
-- one flipped bit, "Fetch again", the arrow-key hash switch, holding the clock, copying the receipt
+**Last live result, previous build, same day:** 16 of 16 files matched on all four gateways with CORS, and two or more live gateways proved the same bytes in Chromium. The fetching code (`src/lib/gateways.ts`) and the file list have not changed since.
+
+The browser check covers:
+
+- proof from two or more gateways, and the verified image drawing
+- two full hashes side by side at 1440 and 1120, stacked at 390 and 320
+- at 320, every hash in pane 3 inside its row with two groups per line, including the flipped-bit row
+- the exact clock fraction and sampled second, on the page and in the receipt, at 2026-12-25T00:00:00Z
+- Enter and button submit, refusal of a phrase, focus return, examples, shared links, Limits and skip links
+- one flipped bit, "Fetch again", the arrow-key hash switch, holding the clock, copying the receipt with and without clipboard access
 - a forged gateway reply being rejected, and one good copy not being called proof
 - all gateways down, then recovery with "Try again"
 - no overflow at 320, 390, 640, 720, 768, 896, 1024, 1120 and 1440 with a 64-letter word and every section open
-- no contact with any host except the four gateways and 4EVERLAND's per-file subdomains
+- no contact with any host except the four gateways
 
 **Probe exception.** `chrome` fails because surfaces have both a border and a shadow. The brief asks for "2px #141414 ink borders, hard shadows", so this stays.
+
+## Review findings in this revision
+
+| Finding | Reproduced | Fix |
+| --- | --- | --- |
+| `dist/` served the previous build | Yes. The old export failed 13 checks, including side-by-side hashes and the exact angle. | `dist/` regenerated as described above |
+| Hash groups crossed the card border at 320 | Yes, in panes 1, 3 and 4 | `src/styles.css`, `.hash`: two groups per line when the card or `.copies` is 17.5rem wide or narrower. `.card` is now a query container. |
+| The clipboard-refused check could not find its field | Test fault, not a page fault | `tests/browser.mjs` finds the field by its accessible name |
 
 ## Better Interface review
 
@@ -56,13 +57,13 @@ Scope: the whole page, including loading, success, partial, failed and mismatch 
 | Domain | Coverage |
 | --- | --- |
 | Accessibility | Checked: native controls, labels, skip link, focus return, live regions, reduced motion, reflow at 320 |
-| Layout | Checked at the nine widths above; screenshots viewed at 390, 768 and 1440 |
+| Layout | Checked at the nine widths above. On this build, viewed: the page at 1440, the first screen at 390, pane 3 at 1280 and Moment at 390 |
 | Writing | Checked: labels, errors, empty and failure text |
 | Typography | Checked: five sizes, three weights, two families |
 | Colors | Checked: token pairs computed, rendered text measured by the probe |
 | UI | Checked: press, pressed, disabled, focus and motion states |
 
-Findings, all fixed and rechecked:
+Earlier findings, all fixed. The overflow checks at nine widths passed again on this build:
 
 | Severity | Where | Finding | Fix |
 | --- | --- | --- | --- |
@@ -76,10 +77,11 @@ Findings, all fixed and rechecked:
 
 ## Not checked
 
+- The production build, the typecheck and real gateway replies on this build, as explained at the top.
 - Firefox, Safari/WebKit and physical phones.
 - A screen reader session, and browser zoom at 200%.
 - Forced-colours mode, which has a style rule but was not viewed.
 - The page on its final IPFS address. It was tested at a gateway-style path on a local server.
 - Gateway uptime after this date.
 
-Completion: complete for the stated scope, with the limits above.
+Completion: the page and its interactions are complete. The standard Vite build, the typecheck and a live gateway run are still owed.

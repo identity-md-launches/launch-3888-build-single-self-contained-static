@@ -7,7 +7,7 @@ A static page that shows, in four live panes, what a content-addressed network a
 3. **Same bytes everywhere.** Four independent public gateways are asked for the same CID. The first two verified copies are shown side by side with their full SHA-256 hashes, and "Flip one bit" shows what a mismatch looks like.
 4. **Three spheres, one hash.** One hash is read as a place, a moment and a path.
 
-There is no backend, API key, analytics or cookie. This is the staging build. The finished export is in `dist/`.
+There is no backend, API key, analytics or cookie. This is the staging build. The finished export is in `dist/`. It matches the current source, but the npm registry was unreachable when it was made, so it was assembled without Vite. [docs/VALIDATION.md](docs/VALIDATION.md) explains how; `npm ci && npm run build` replaces it with a standard build.
 
 ## Install, preview, rebuild
 
