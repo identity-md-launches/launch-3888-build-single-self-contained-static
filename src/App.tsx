@@ -1,23 +1,25 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { ContentPane } from "./components/ContentPane";
 import { GatewayPane } from "./components/GatewayPane";
 import { SpheresPane } from "./components/SpheresPane";
 import { WordPane } from "./components/WordPane";
 import { nearestObject } from "./lib/catalog";
-import { hashWord, normalizeWord, placeFromHash, toHex } from "./lib/sphere";
+import { fragment, readFragment, type Section } from "./lib/fragment";
+import { hashWord, placeFromHash, toHex } from "./lib/sphere";
 import { useCopies } from "./useCopies";
 
 const DEFAULT = "lighthouse";
 
-function wordFromUrl(): string {
-  try {
-    const result = normalizeWord(new URLSearchParams(location.hash.slice(1)).get("word") ?? "");
-    return result.ok ? result.word : DEFAULT;
-  } catch { return DEFAULT; }
+/** No element carries the whole fragment as its id, so the page does the scroll and focus of an ordinary anchor. */
+function openSection(section: Section | undefined, behavior: ScrollBehavior = "auto") {
+  const target = section && document.getElementById(section);
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior });
 }
 
 export function App() {
-  const [word, setWord] = useState(wordFromUrl);
+  const [word, setWord] = useState(() => readFragment(location.hash).word ?? DEFAULT);
   const [round, setRound] = useState(0);
   const hash = useMemo(() => hashWord(word), [word]);
   const place = useMemo(() => placeFromHash(hash), [hash]);
@@ -26,22 +28,32 @@ export function App() {
 
   const choose = useCallback((next: string) => {
     setWord(next);
-    history.replaceState(null, "", `#${new URLSearchParams({ word: next })}`);
+    history.replaceState(null, "", fragment(next));
   }, []);
   useEffect(() => {
-    const onHash = () => { if (location.hash.startsWith("#word=")) setWord(wordFromUrl()); };
+    openSection(readFragment(location.hash).section, "instant");
+    const onHash = () => {
+      const { word: next, section } = readFragment(location.hash);
+      if (next) setWord(next);
+      openSection(section);
+    };
     addEventListener("hashchange", onHash);
     return () => removeEventListener("hashchange", onHash);
   }, []);
+  const toSection = (section: Section) => ({
+    href: fragment(word, section),
+    // The same address again fires no hashchange, but must still scroll.
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => { if (e.currentTarget.hash === location.hash) openSection(section); },
+  });
   const retry = () => setRound((r) => r + 1);
 
   return (
     <>
-      <a className="skip" href="#place">Skip to the word form</a>
+      <a className="skip" {...toSection("place")}>Skip to the word form</a>
       <header>
         <div className="bar">
           <a className="brand" href="./"><img src="./favicon.svg" alt="" width="28" height="28" />Name Sphere</a>
-          <nav aria-label="Page"><a href="#limits">Limits</a></nav>
+          <nav aria-label="Page"><a {...toSection("limits")}>Limits</a></nav>
         </div>
       </header>
       <main>
@@ -51,7 +63,7 @@ export function App() {
           <GatewayPane object={object} copies={copies} onRetry={retry} />
         </div>
         <SpheresPane word={word} wordHash={hash} object={object} />
-        <section className="card" id="limits">
+        <section className="card" id="limits" tabIndex={-1}>
           <h2>What this page cannot do</h2>
           <ul className="limits">
             <li><strong>It cannot join the IPFS network itself.</strong> Four public gateways look the file up and pass it on. The hash check means you need not trust their bytes, but if they are all down, nothing loads.</li>

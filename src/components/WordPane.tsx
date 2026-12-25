@@ -30,7 +30,7 @@ export function WordPane({ word, hex, place, object, onWord }: Props) {
   const lune = LUNES[place.lune].name;
   const map = `https://www.openstreetmap.org/?mlat=${place.mapLat.toFixed(6)}&mlon=${place.lon.toFixed(6)}#map=5/${place.mapLat.toFixed(4)}/${place.lon.toFixed(4)}`;
   return (
-    <section className="card word-pane" id="place">
+    <section className="card word-pane" id="place" tabIndex={-1}>
       <div className="intro">
         <h1>Every word has a <em>place</em></h1>
         <p className="lede">Type a word to find its exact spot on a perfect sphere, then fetch the real IPFS file nearest to it. No server of ours is involved.</p>
@@ -49,6 +49,10 @@ export function WordPane({ word, hex, place, object, onWord }: Props) {
           </div>
         </form>
       </div>
+      <div className="result">
+        <h2>1. One word, one place</h2>
+        <p role="status" className="answer"><bdi>“{word}”</bdi> is at <strong>{ns(place.lat)}, {ew(place.lon)}</strong> in the {lune} lune.</p>
+      </div>
       <figure>
         <Globe place={place} object={object.place} animate
           label={`Globe centred on ${ns(place.lat)}, ${ew(place.lon)}, in the ${lune} lune. A line runs to the nearest file.`} />
@@ -57,8 +61,6 @@ export function WordPane({ word, hex, place, object, onWord }: Props) {
         </figcaption>
       </figure>
       <div className="readout">
-        <h2>1. One word, one place</h2>
-        <p role="status" className="answer"><bdi>“{word}”</bdi> is at <strong>{ns(place.lat)}, {ew(place.lon)}</strong> in the {lune} lune.</p>
         <Facts rows={[
           ["SHA-256 of the word", <Hash key="h" hex={hex} />],
           ["Exact height z / R", place.zExact],

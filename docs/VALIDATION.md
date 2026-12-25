@@ -1,5 +1,30 @@
 # Validation
 
+## Status: `dist/` does not contain the current source
+
+**Incomplete.** The source has changes for seven review findings, but `dist/` is still the previous build. On 25 December 2026 the build machine could not reach the npm registry (every proxy connection was dropped), so `npm ci` failed and nothing after it could run. To finish: `npm ci && npm run build && npm test && npm run test:browser`, then replace this section with the results.
+
+| Check on the changed source | Result |
+| --- | --- |
+| `npm run build`, typecheck, `npm test`, `npm run test:browser`, `taste.mjs` | **Not run** |
+| Address fragment and clock logic, run directly in Node with types stripped | Ran. `#word=ocean&section=limits` reads back as both parts, and lighthouse at 2026-12-25T00:00:00Z gives 55,502,546,625 / 524,288 arcseconds. |
+| Findings reproduced in a browser | **Not run.** Causes were confirmed by reading the source only. |
+| Layout, focus and contrast of the changed parts | **Not viewed** |
+
+Source changes, none of them seen in a browser:
+
+| Finding | Where | Change |
+| --- | --- | --- |
+| Hashes were stacked | `src/components/GatewayPane.tsx`, `src/styles.css` `.versus` | First two verified copies in two columns, stacked on phones |
+| Exact angle was missing | `src/components/SpheresPane.tsx` | Exact fraction and sampled second on the page and in the receipt |
+| One-match verdict miscounted replies | `src/components/GatewayPane.tsx` | New wording |
+| Limits link dropped the word | `src/lib/fragment.ts`, `src/App.tsx` | Word and section share the fragment |
+| Retry lost focus | `src/components/ContentPane.tsx` | A status line that stays mounted takes focus |
+| Copy fallback had no text to select | `src/components/ui.tsx` `CopyButton` | Read-only field with the full receipt |
+| Coordinates were below the first phone screen | `src/components/WordPane.tsx` | Result moved above the globe |
+
+Everything below describes the previous build, which is the one in `dist/`.
+
 Run on 25 December 2026 with Node 24.21 and Chromium 161 (headless), against the final `dist/`. These are the builder's own results, not an independent certification.
 
 ## Commands and results

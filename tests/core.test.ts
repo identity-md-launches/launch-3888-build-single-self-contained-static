@@ -4,6 +4,7 @@ import { OBJECTS, nearestObject } from "../src/lib/catalog";
 import { cidOfDigest, digestOfCid } from "../src/lib/cid";
 import { angleToDms, clockAngle, DAY, DEN, meanNoon, TURN } from "../src/lib/clock";
 import { fetchCopy, flipOneBit, GATEWAYS, sameBytes } from "../src/lib/gateways";
+import { fragment, readFragment } from "../src/lib/fragment";
 import { isLegalWord, ladderReceipt, rungs, WIDTH } from "../src/lib/ladder";
 import { distance, dyadic, hashWord, normalizeWord, placeFromCell, placeFromHash, R, toHex } from "../src/lib/sphere";
 
@@ -93,7 +94,22 @@ describe("solar clock", () => {
     const seconds = Number(meanNoon(p) - meanNoon(q)) / Number(DEN);
     expect(seconds).toBeCloseTo((q.lon - p.lon) * 240, 6);
   });
+  it("gives lighthouse its exact angle at 2026-12-25T00:00:00Z", () => {
+    const angle = clockAngle(at("lighthouse"), BigInt(Date.UTC(2026, 11, 25) / 1000));
+    expect([angle, DEN]).toEqual([55_502_546_625n, 524_288n]);
+  });
   it("formats an angle", () => expect(angleToDms((3600n + 61n) * DEN + DEN / 2n)).toBe("1° 01′ 01.500″"));
+});
+
+describe("address fragment", () => {
+  it("keeps the word and the section together", () => {
+    expect(fragment("ocean", "limits")).toBe("#word=ocean&section=limits");
+    for (const w of ["ocean", "café", "雨"]) expect(readFragment(fragment(w, "limits"))).toEqual({ word: w, section: "limits" });
+  });
+  it("still opens links that only name a word", () => expect(readFragment("#word=ocean")).toEqual({ word: "ocean" }));
+  it("ignores what it does not know", () => {
+    for (const h of ["", "#", "#word=two+words", "#word=%E0%A4%A", "#section=nope"]) expect(readFragment(h)).toEqual({});
+  });
 });
 
 describe("ladder", () => {

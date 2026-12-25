@@ -61,6 +61,17 @@ async function live() {
   await page.click("text=Flip one bit");
   ok("one flipped bit is caught", (await page.locator("text=Different bytes").count()) === 1 && (await page.locator(".copies mark").count()) > 4, `${await page.locator(".copies mark").count()} of 8 hash groups differ`);
   if (shots) await page.locator("#everywhere").screenshot({ path: join(shots, "flipped.png") });
+  for (const width of [1440, 1120, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [a, b] = await page.locator(".versus .copy").evaluateAll((els) => els.map((el) => {
+      const r = el.getBoundingClientRect(), groups = [...el.querySelectorAll(".hash span")];
+      return { x: r.x, y: r.y, bottom: r.bottom, right: r.right, tops: groups.map((g) => g.getBoundingClientRect().y).join(), end: Math.max(...groups.map((g) => g.getBoundingClientRect().right)), hex: groups.map((g) => g.textContent).join("") };
+    }));
+    const whole = a.hex === b.hex && a.hex.length === 64 && a.end <= a.right + 0.5 && b.end <= b.right + 0.5;
+    const placed = width > 1000 ? a.y === b.y && b.x >= a.right && a.tops === b.tops : a.x === b.x && b.y >= a.bottom;
+    ok(`two full hashes are ${width > 1000 ? "side by side, groups level," : "stacked"} at ${width}`, whole && placed);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.click("text=Fetch again");
   ok("fetch again restarts", (await page.locator("text=Fetching…").count()) > 0);
   await page.locator(".proven").waitFor({ timeout: 25_000 });
@@ -92,7 +103,7 @@ async function hostile() {
   });
   await page.locator(".status.bad >> text=Different bytes").waitFor();
   await page.locator(".status.good").waitFor({ timeout: 25_000 });
-  ok("a forged reply is rejected and one good copy is not called proof", (await page.locator(".proven").count()) === 0 && /Only one gateway answered/.test(await page.locator("#everywhere .answer").innerText()), await page.locator("#everywhere .answer").innerText());
+  ok("a forged reply is rejected and one good copy is not called proof", (await page.locator(".proven").count()) === 0 && /Only one gateway returned bytes that match the CID\..* 1 sent different bytes/.test(await page.locator("#everywhere .answer").innerText()), await page.locator("#everywhere .answer").innerText());
   ok("no script errors with bad gateways", errors.length === 0, errors.join("; "));
   await context.close();
 }
@@ -104,9 +115,65 @@ async function offline() {
   ok("place still resolves offline, and the failure says what to do", (await page.locator("#place .answer").innerText()).includes("lighthouse") && /fetch again/.test(await page.locator("#everywhere .answer").innerText()));
   if (shots) await page.locator(".pair").screenshot({ path: join(shots, "offline.png") });
   up = true;
-  await page.click("button:text-is('Try again')");
+  await page.locator("button:text-is('Try again')").focus();
+  await page.keyboard.press("Enter");
+  const focus = () => page.evaluate(() => { const e = document.activeElement; return e.closest(".preview") && e.getAttribute("role") === "status" ? e.textContent.trim() : e.tagName; });
+  const during = await focus();
+  ok("retry moves focus to the preview status", during.startsWith("Fetching"), during);
   const recovered = await page.locator(".proven").waitFor({ timeout: 26_000 }).then(() => true, () => false);
   ok("try again recovers", recovered, (await page.locator(".copies").innerText()).replace(/[0-9a-f]{8}\s|\s+/g, " ").slice(0, 400));
+  ok("focus is still on the status, which reports success", (await focus()).startsWith("Loaded"), await focus());
+  await context.close();
+}
+
+const phone = { viewport: { width: 390, height: 844 } };
+
+async function fragments() {
+  const { page, context } = await open({ context: phone });
+  const answer = page.locator("#place .answer");
+  const box = await answer.boundingBox();
+  ok("the coordinates are on the first phone screen", box.y + box.height < 844, `ends at ${Math.round(box.y + box.height)}`);
+  if (shots) await page.screenshot({ path: join(shots, "390.png") });
+  await page.fill("#word", "OCEAN");
+  await page.press("#word", "Enter");
+  const ocean = await answer.innerText();
+  const top = () => page.locator("#limits").evaluate((e) => e.getBoundingClientRect().top);
+  const inView = () => page.waitForFunction(() => { const r = document.querySelector("#limits").getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }, null, { timeout: 5000 }).then(() => true, () => false);
+  await page.click("nav a");
+  ok("Limits keeps the word in the address and scrolls", page.url().endsWith("#word=ocean&section=limits") && (await inView()), page.url().split("#")[1]);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await page.click("nav a");
+  ok("Limits works twice in a row", await inView());
+  const copy = await context.newPage();
+  await copy.goto(page.url());
+  ok("the copied address reopens the word and the section", (await copy.locator("#place .answer").innerText()) === ocean && (await copy.evaluate(() => document.activeElement.id)) === "limits" && (await copy.locator("#limits").evaluate((e) => e.getBoundingClientRect().top)) < 844, `limits at ${Math.round(await top())}`);
+  await page.reload();
+  ok("reload keeps the word", (await answer.innerText()) === ocean);
+  await page.locator(".skip").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement.id === "place");
+  await page.keyboard.press("Tab");
+  ok("skip link keeps the word and leads to the input", page.url().endsWith("#word=ocean&section=place") && (await page.evaluate(() => document.activeElement.id)) === "word");
+  await context.close();
+}
+
+async function receipt() {
+  const { page, context } = await open({ context: phone }, async (page) => {
+    await page.clock.setFixedTime(new Date("2026-12-25T00:00:00Z"));
+    await page.addInitScript(() => { navigator.clipboard.writeText = () => Promise.reject(new DOMException("", "NotAllowedError")); });
+  });
+  const moment = await page.locator(".three article").nth(1).innerText();
+  ok("the exact clock angle is shown", moment.includes("55,502,546,625 / 524,288 arcseconds") && moment.includes("Clock angle (approx.)") && moment.includes("2026-12-25 00:00:00"));
+  if (shots) await page.locator(".three article").nth(1).screenshot({ path: join(shots, "moment.png") });
+  await page.click("text=See the full ladder receipt");
+  await page.click("text=Copy receipt as JSON");
+  const field = page.getByLabel("Receipt as JSON", { exact: true });
+  await field.waitFor();
+  const chosen = await field.evaluate((e) => ({ focused: document.activeElement === e, text: e.value.slice(e.selectionStart, e.selectionEnd), readOnly: e.readOnly }));
+  const m = JSON.parse(chosen.text).moment;
+  ok("a refused clipboard leaves the whole receipt selected", chosen.focused && chosen.readOnly && (await page.locator("#spheres").innerText()).includes("Copy the selected receipt text."));
+  ok("the receipt carries the angle and its second", m.clockAngleArcsecNumerator === "55502546625" && m.clockAngleArcsecDenominator === "524288" && m.sampledUtc === "2026-12-25T00:00:00Z" && m.sampledUnixSecond === 1798156800 && !!m.meanNoonUtcSecondsTimes2pow19, JSON.stringify(m));
+  if (shots) await page.locator("#spheres details").screenshot({ path: join(shots, "receipt.png") });
   await context.close();
 }
 
@@ -132,7 +199,7 @@ async function widths() {
 }
 
 try {
-  const runs = await Promise.allSettled([live(), hostile(), offline(), widths()]);
+  const runs = await Promise.allSettled([live(), hostile(), offline(), widths(), fragments(), receipt()]);
   for (const r of runs) if (r.status === "rejected") ok("run completed", false, r.reason.message.split("\n").slice(0, 3).join(" "));
 } finally { await browser.close(); server.close(); }
 console.log(failed ? `${failed} failed` : "all passed");

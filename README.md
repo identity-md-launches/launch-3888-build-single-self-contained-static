@@ -4,7 +4,7 @@ A static page that shows, in four live panes, what a content-addressed network a
 
 1. **One word, one place.** A word resolves to exact coordinates on the sphere S², R = 6,371,009 m, in one of three lunes: Turtle, Hat or Spook.
 2. **Place to content.** The nearest of 16 real IPFS files is fetched live by CIDv1.
-3. **Same bytes everywhere.** Four independent public gateways are asked for the same CID. Their SHA-256 hashes are shown side by side, and "Flip one bit" shows what a mismatch looks like.
+3. **Same bytes everywhere.** Four independent public gateways are asked for the same CID. The first two verified copies are shown side by side with their full SHA-256 hashes, and "Flip one bit" shows what a mismatch looks like.
 4. **Three spheres, one hash.** One hash is read as a place, a moment and a path.
 
 There is no backend, API key, analytics or cookie. This is the staging build. The finished export is in `dist/`.
@@ -25,7 +25,7 @@ npm run assets        # regenerates the coastlines and the Penrose tiling
 
 `npm run test:browser` drives the built export in Chromium. Playwright is not a dependency; point `PLAYWRIGHT_MODULE` at an installed `playwright/index.mjs`.
 
-Asset URLs are relative, so `dist/` works at a domain root, under `/ipfs/<cid>/`, or on an ENS name. Open it over HTTP, not as a `file://` path. `og:image` is relative because the address is not known yet. Some link previews need an absolute URL, so replace it in `index.html` once the page has a fixed address, then rebuild.
+Asset URLs are relative, so `dist/` works at a domain root, under `/ipfs/<cid>/`, or on an ENS name. Open it over HTTP, not as a `file://` path. The address keeps the word, and the section when one was opened: `#word=ocean&section=limits`. `og:image` is relative because the address is not known yet. Some link previews need an absolute URL, so replace it in `index.html` once the page has a fixed address, then rebuild.
 
 ## Pinned files
 
@@ -104,7 +104,7 @@ R, the lune names and their boundaries, the 49 surface bits, the 15″ per secon
 5. Lunes are Turtle [−60°, 60°), Hat [60°, 180°) and Spook [180°, 300°), decided in integers. 2²⁵ columns do not divide by three, so one lune holds one column fewer than the others.
 6. Each file stands where its own SHA-256 falls by steps 3 and 4. A word gets the nearest file by great-circle distance.
 
-**Moment.** Clock angle = 15″ × UTC second of day + longitude, as an exact integer over 2¹⁹ arcseconds. Zero is mean midnight.
+**Moment.** Clock angle = 15″ × UTC second of day + longitude, as an exact integer over 2¹⁹ arcseconds. Zero is mean midnight. The page shows the rounded angle, the exact fraction and the sampled UTC second, and the JSON receipt carries all three numbers needed to recompute it.
 
 **Path.** The cell number written greedily in the weights 1, 8, 63, 496, 3905, … (the t values of the powers of 4 + √15). The receipt lists each weight, digit and remainder, and checks that the digits add back, that no two sevens are separated only by sixes, and that x² − 15t² = 1 on every rung.
 

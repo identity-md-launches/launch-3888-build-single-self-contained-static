@@ -62,14 +62,20 @@ export function SpheresPane({ word, wordHash, object }: Props) {
   const angle = clockAngle(place, BigInt(now));
   const turn = Number(angle) / (1_296_000 * Number(DEN));
   const noon = meanNoon(place);
+  const utc = new Date(now * 1000).toISOString().replace(".000", "");
   const receipt = JSON.stringify({
     rule: "name-sphere/1", subject: source === "word" ? word : object.cid, sha256: toHex(hash), cell49: place.cell.toString(),
     place: { zOverR: place.zExact, longitudeDegrees: place.lonExact, lune: LUNES[place.lune].name },
-    moment: { meanNoonUtcSecondsTimes2pow19: noon.toString(), rateArcsecPerSecond: 15 },
+    moment: {
+      sampledUtc: utc, sampledUnixSecond: now,
+      clockAngleArcsecNumerator: angle.toString(), clockAngleArcsecDenominator: DEN.toString(),
+      meanNoonUtcSecondsTimes2pow19: noon.toString(), rateArcsecPerSecond: 15,
+    },
     path: { weights: "t(n) of 4+sqrt(15)", word: ladder.word },
   }, null, 2);
+  const receiptKey = `${source} ${word}`; // a revealed receipt must not outlive its subject
   return (
-    <section className="card" id="spheres">
+    <section className="card" id="spheres" tabIndex={-1}>
       <h2>4. Three spheres, one hash</h2>
       <fieldset>
         <legend>Read the hash of</legend>
@@ -90,7 +96,12 @@ export function SpheresPane({ word, wordHash, object }: Props) {
           <h3>Moment</h3>
           <Dial turn={turn} label="Solar clock dial. Noon is at the top, midnight at the bottom." />
           <p className="big">{secondsToHms(turn * 86_400)} solar time</p>
-          <Facts rows={[["Clock angle now", angleToDms(angle)], ["Mean noon, UTC", secondsToHms(Number(noon) / Number(DEN))]]} />
+          <Facts rows={[
+            ["Clock angle (approx.)", angleToDms(angle)],
+            ["Exact angle", `${angle.toLocaleString("en-US")} / ${DEN.toLocaleString("en-US")} arcseconds`],
+            ["Sampled at, UTC", utc.replace("T", " ").replace("Z", "")],
+            ["Mean noon, UTC", secondsToHms(Number(noon) / Number(DEN))],
+          ]} />
           <button type="button" className="button small" aria-pressed={held} onClick={() => setHeld(!held)}>Hold the clock</button>
         </article>
         <article>
@@ -112,7 +123,7 @@ export function SpheresPane({ word, wordHash, object }: Props) {
             <tbody>{ladder.steps.map((s) => <tr key={String(s.weight)}><td>{s.weight.toLocaleString("en-US")}</td><td>{s.digit}</td><td>{s.carried.toLocaleString("en-US")}</td></tr>)}</tbody>
           </table>
         </div>
-        <div className="actions"><CopyButton text={receipt}>Copy receipt as JSON</CopyButton></div>
+        <div className="actions"><CopyButton key={receiptKey} text={receipt} field="Receipt as JSON">Copy receipt as JSON</CopyButton></div>
       </details>
     </section>
   );

@@ -50,10 +50,11 @@ Body line height is 1.5, headings 1.1, the headline 1. Tracking is −0.03em on 
 ## Layout
 
 - `main` is at most 75rem wide, with 12 to 28px side margins. `--gap` separates cards and `--pad` pads them: 20px and 16px, then 28px and 28px from 45rem.
-- First card (`.word-pane`): form, globe, facts in one column; from 56rem the globe takes the right column.
-- `.pair` (panes 2 and 3): one column, then 9:13 from 70rem, the width at which a full hash fits on one line.
+- First card (`.word-pane`): form, `.result` (heading and coordinates), globe, `.readout` facts in one column, so the answer sits on the first phone screen. From 56rem the globe takes the right column.
+- `.pair` (panes 2 and 3): one column, then 5:8 from 70rem.
+- `.versus` (first two verified copies): two equal columns when `.copies` is at least 35rem wide, by container query, so it holds at every desktop width. Stacked below that.
 - `.three` (pane 4): one column, then three from 56rem. `.limits`: two columns from 48rem.
-- `.hash` shows 4 groups per row, 8 from 40rem. Inside `.facts` it stays at 4.
+- `.hash` shows 4 groups per row, 8 from 40rem. Inside `.facts` and `.versus` it stays at 4, so the groups of two copies line up.
 - Long words, CIDs and commands wrap. Nothing is cut with an ellipsis. Checked for overflow from 320 to 1440px.
 - The tiling is a fixed `body::before` layer that ignores the pointer.
 
@@ -74,13 +75,14 @@ Corners are square. Structural borders are 2px ink (`--border`), and cards have 
 | Word form | `src/components/WordPane.tsx` | Checks on submit, shows the fix under the field, returns focus. |
 | Facts | `Facts` in `src/components/ui.tsx` | Label and value rows that wrap when narrow. |
 | Hash | `Hash` in `src/components/ui.tsx` | Groups of 8. Pass `against` to mark the groups that differ. |
-| Copy button | `CopyButton` in `src/components/ui.tsx` | Announces success or failure. |
+| Copy button | `CopyButton` in `src/components/ui.tsx` | Announces success or failure. Pass `field` to reveal a selected, read-only textarea when the clipboard is refused; without it, the text must already be visible nearby. |
 | Globe | `src/components/Globe.tsx` | Needs `place` and `label`; `object` adds the route, `animate` turns the globe over 600ms. |
-| Gateway row | `src/components/GatewayPane.tsx` | Fetching, same, different and failed, each with words and an icon where settled. |
-| Preview | `src/components/ContentPane.tsx` | Loading, image, text and failure with a retry. Shows verified bytes only. |
+| Gateway row | `src/components/GatewayPane.tsx` | `Row`. Fetching, same, different and failed, each with words and an icon where settled. The first two matches go in `.versus`; the rest stay in the list below. |
+| Preview | `src/components/ContentPane.tsx` | Loading, image, text and failure with a retry. One status line stays mounted through all of them and takes focus on retry. Shows verified bytes only. |
+| Section link | `toSection` in `src/App.tsx`, `src/lib/fragment.ts` | Writes `#word=…&section=…`, then scrolls to and focuses the section. Sections need `tabIndex={-1}`. |
 | Disclosure | native `details` and `summary` | Chevron turns when open. |
 
-Focus is a 3px ink outline with a 3px offset. Smooth scrolling and button movement run only without a reduced-motion preference, and the globe jumps instead of turning. The clock can be held.
+Focus is a 3px ink outline with a 3px offset. Sections focused as jump targets show no ring. Smooth scrolling and button movement run only without a reduced-motion preference, and the globe jumps instead of turning. The clock can be held.
 
 ## Do's and Don'ts
 

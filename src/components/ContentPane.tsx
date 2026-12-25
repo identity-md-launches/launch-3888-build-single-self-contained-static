@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { OBJECTS, type PinnedObject } from "../lib/catalog";
 import { GATEWAYS, gatewayUrl } from "../lib/gateways";
 import type { Copies } from "../useCopies";
@@ -27,14 +27,21 @@ export function ContentPane({ object, metres, copies, onRetry }: Props) {
   const ready = GATEWAYS.flatMap((g) => { const c = copies[g.id]; return c?.state === "done" && c.match ? [{ g, c }] : []; })
     .sort((a, b) => a.c.ms - b.c.ms)[0];
   const pending = GATEWAYS.some((g) => copies[g.id]?.state === "loading");
+  const status = useRef<HTMLParagraphElement>(null);
+  // The retry button disappears once pressed, so focus moves to the line that reports the outcome.
+  const retry = () => { status.current?.focus(); onRetry(); };
   return (
-    <section className="card" id="content">
+    <section className="card" id="content" tabIndex={-1}>
       <h2>2. Place to content</h2>
       <p>The nearest of {OBJECTS.length} pinned files is <strong>{object.title}</strong>, {Math.round(metres / 1000).toLocaleString("en-US")} km away.</p>
-      <div className="preview" aria-busy={!ready && pending}>
+      <div className="preview">
+        <p ref={status} role="status" tabIndex={-1} className={ready ? "note" : undefined}>
+          {ready ? "Loaded. These bytes match the CID."
+            : pending ? "Fetching the file from IPFS…"
+            : "Unable to fetch this file. Check your connection and try again."}
+        </p>
         {ready ? <Preview key={object.cid} object={object} bytes={ready.c.bytes} />
-          : pending ? <p>Fetching the file from IPFS…</p>
-          : <div><p>Unable to fetch this file. Check your connection and try again.</p><button type="button" className="button" onClick={onRetry}>Try again</button></div>}
+          : !pending && <button type="button" className="button" onClick={retry}>Try again</button>}
       </div>
       <Facts rows={[
         ["CIDv1", <code key="c" className="wrap">{object.cid}</code>],
